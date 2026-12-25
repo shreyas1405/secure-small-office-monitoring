@@ -1,8 +1,8 @@
 # Network Security Design v2
 
-This is a design for growing the two-VLAN lab into a segmented small office. **It has not been built.** The Packet Tracer files still contain the original two-VLAN lab. The ACLs below were tested as rules in Python (`verify_acl.py`). They have not been loaded on a router, and the Suricata and nftables examples have not been loaded in those engines.
+This is a design for growing the two-VLAN lab into a segmented small office. **It has not been built.** The Packet Tracer files still contain the original two-VLAN lab. The ACLs below were tested as rules in Python (`verify_acl.py`). They have not been loaded on a router. The nftables, Suricata and Terraform versions were checked in the real tools, see section 6.
 
-`acl_policy.json` is the source of truth. The IOS configuration in section 4 is generated from it with `python verify_acl.py --ios`, and a unit test fails if the two differ.
+`acl_policy.json` is the source of truth. The IOS configuration in section 4 and the files in `firewall/` are generated from it, and a unit test fails if they differ.
 
 ## 1. The hole this fixes
 
@@ -234,41 +234,16 @@ This needs a local user with `secret`, a domain name and an RSA key first.
 
 ## 5. Suricata rules
 
-These detect and alert; the ACLs do the blocking. Define the variables in `suricata.yaml`:
+The rules in [`firewall/local.rules`](../firewall/local.rules) detect and alert; the ACLs do the blocking. They cover:
 
-```yaml
-vars:
-  address-groups:
-    DEPT_A: "[192.168.10.0/24]"
-    DEPT_B: "[192.168.20.0/24]"
-    MGMT: "[192.168.30.0/24]"
-    GUEST: "[192.168.40.0/24]"
-    DMZ: "[192.168.50.0/24]"
-    INTERNAL: "[192.168.0.0/16]"
-```
+- new TCP connections, UDP and ping from VLAN 20 to VLAN 10
+- new TCP connections between zone pairs that the ACLs block completely
+- cleartext, OT and local-only ports from the `guards` section of the policy
+- more than 10 long DNS names from one host in a minute, a possible DNS tunnel
 
-```text
-# One-way rule: Dept_B must not start traffic to Dept_A
-alert tcp $DEPT_B any -> $DEPT_A any (msg:"LAB one-way violation TCP SYN"; flags:S,CE; classtype:policy-violation; sid:1000001; rev:1;)
-alert udp $DEPT_B any -> $DEPT_A any (msg:"LAB one-way violation UDP"; flow:to_server; classtype:policy-violation; sid:1000002; rev:1;)
-alert icmp $DEPT_B any -> $DEPT_A any (msg:"LAB one-way violation ping"; itype:8; classtype:policy-violation; sid:1000003; rev:1;)
+Run `suricata -T -S firewall/local.rules` on the sensor before loading them.
 
-# Zone isolation
-alert ip $GUEST any -> $INTERNAL any (msg:"LAB guest to internal"; classtype:policy-violation; sid:1000010; rev:1;)
-alert tcp $DMZ any -> [$DEPT_A,$DEPT_B,$MGMT] any (msg:"LAB DMZ starts internal connection"; flags:S,CE; classtype:policy-violation; sid:1000011; rev:1;)
-alert tcp ![$MGMT] any -> $MGMT any (msg:"LAB connection to management"; flags:S,CE; classtype:policy-violation; sid:1000012; rev:1;)
-
-# Cleartext, OT and local-only services
-alert tcp any any -> any [21,23,80,110,143] (msg:"LAB cleartext service"; flags:S,CE; classtype:policy-violation; sid:1000020; rev:1;)
-alert tcp any any -> any [102,502,20000,44818] (msg:"LAB OT protocol port TCP"; flags:S,CE; classtype:policy-violation; sid:1000021; rev:1;)
-alert udp any any -> any [20000,44818,47808] (msg:"LAB OT protocol port UDP"; flow:to_server; classtype:policy-violation; sid:1000022; rev:1;)
-alert tcp any any -> any [5432,6379,8000,8080,9200] (msg:"LAB local-only service reached over network"; flags:S,CE; classtype:policy-violation; sid:1000023; rev:1;)
-
-# Possible DNS tunnel: many long names from one host
-alert dns any any -> any any (msg:"LAB many long DNS names"; dns.query; bsize:>40; threshold:type both, track by_src, count 10, seconds 60; classtype:bad-unknown; sid:1000030; rev:1;)
-```
-
-Rule 1000010 also fires for guest DHCP, DNS or ping to the guest gateway. Add a `pass` rule for 192.168.40.1 before using it. Suricata rules do not measure regular timing well, so beacon detection is left to `traffic_analytics.py`. Check the file with `suricata -T -S lab.rules` before loading it.
+What they miss: a blocked port between two zones that may use other ports (`verify_acl.py` finds that), unwanted internet destinations, and regular beacon timing, which is left to `traffic_analytics.py`.
 
 ## 6. pfSense and nftables
 
@@ -291,37 +266,27 @@ A stateful firewall allows replies by itself, so each row only states who may st
 | 1 | WAN | pass | TCP | any | DMZ web server | 443 |
 | last | WAN | block | any | any | any | any |
 
-The same policy for a Linux router. Interface names are examples.
+The same policy for a Linux router is in [`firewall/nftables.conf`](../firewall/nftables.conf). It filters both forwarded traffic and traffic to the router itself, so SSH to the router works only from VLAN 30. Interface names (`vlan10`, `wan0`) are examples, and NAT is not included. Unlike the ACLs it tracks connections, so UDP replies between zones are allowed.
 
-```text
-table inet office {
-  set internal { type ipv4_addr; flags interval; elements = { 192.168.0.0/16 } }
+`firewall/terraform/` has the policy as Google Cloud firewall rules and AWS security groups. It is there to show how the rules translate and has only been checked with `terraform validate`; nothing was created. Two differences: Google Cloud cannot match a ping request separately from other ICMP, and AWS security groups cannot deny, so there the target zone does the blocking.
 
-  chain forward {
-    type filter hook forward priority filter; policy drop;
-    ct state established,related accept
-    ct state invalid drop
+### Generated files
 
-    iifname "vlan20" oifname "vlan10" limit rate 5/second log prefix "one-way: "
-    iifname "vlan20" oifname "vlan10" drop
+`python export_firewall.py` writes everything in `firewall/` that depends on the policy. A unit test fails when a file is out of date.
 
-    iifname "vlan10" oifname "vlan20" accept
-    iifname { "vlan10", "vlan20" } oifname "vlan50" tcp dport 443 accept
-    iifname "vlan30" oifname { "vlan10", "vlan20", "vlan50" } tcp dport { 22, 443 } accept
-    iifname "vlan30" ip daddr @internal icmp type echo-request accept
-    iifname "wan0" oifname "vlan50" tcp dport 443 accept
-
-    ip daddr @internal limit rate 5/second log prefix "inter-zone: "
-    ip daddr @internal drop
-
-    iifname { "vlan10", "vlan20", "vlan30", "vlan40", "vlan50" } oifname "wan0" tcp dport { 53, 443 } accept
-    iifname { "vlan10", "vlan20", "vlan30", "vlan40", "vlan50" } oifname "wan0" udp dport { 53, 123 } accept
-    iifname { "vlan10", "vlan20", "vlan30" } oifname "wan0" icmp type echo-request accept
-  }
-}
+```bash
+./firewall/validate.sh suricata    # load the rules, then run them on the synthetic captures
+./firewall/validate.sh nftables    # load the ruleset in a container and try every zone pair
+./firewall/validate.sh terraform   # terraform validate, nothing is created
 ```
 
-This is the forward chain only. A real router also needs an input chain that limits SSH to `vlan30`, and NAT on `wan0`. Unlike the ACLs, it allows UDP replies between zones, because it tracks connections. Check it with `nft -c -f office.nft`.
+Results on 25 December 2026:
+
+| Check | Result |
+|---|---|
+| Suricata 8.0.9 | 7 of 7 seeded violations it covers, no alert on clean traffic |
+| nftables in a Linux kernel | 150 zone-to-zone attempts, all as the policy says |
+| Terraform 1.17.3 | Both configurations valid |
 
 ## 7. Checking traffic against the policy
 
@@ -394,7 +359,7 @@ ISC2 Certified in Cybersecurity uses a new outline from 1 September 2026. The ol
 |---|---|
 | 4.1 Understand network security: TCP/IP, firewalls and ports, ICS | ACLs, port guards, OT ports for S7comm, Modbus, DNP3, EtherNet/IP and BACnet |
 | 4.2 Understand network security architecture: segmentation, defense in depth, zero trust | Five zones, default deny, ACL plus edge firewall plus IDS |
-| 4.3 Understand cloud security | Not covered: this design is on-premises |
+| 4.3 Understand cloud security | Only touched: the Terraform mirror of the zone rules |
 | 3.2 Logical access controls: least privilege | Each zone gets only the ports it needs |
 | 5.2 Security operations: logging, monitoring, triage | Deny logs, `verify_acl.py`, `traffic_analytics.py`, host-monitor |
 

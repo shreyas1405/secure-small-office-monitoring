@@ -173,14 +173,14 @@ The script encapsulates system ping and traceroute calls (or Python equivalents)
 
 Key repository artifacts:
 
-- `small-office-final.pkt` / `small-office-baseline.pkt` / `test11.pkt`
+- `small-office-baseline.pkt` / `test11.pkt`
   - Packet Tracer topologies for baseline and scenario testing.
 
 - `baseline_*.csv`
   - Baseline ping measurements for specific targets (e.g., `baseline_1.1.1.1.csv`, `baseline_8.8.8.8.csv`).
 
 - `big_report.csv`, `report_all.csv`
-  - Large aggregated measurement runs across multiple hosts and scenarios (e.g., 50 cycles × 3 targets ≈ 150 rows).
+  - Summary of one measurement run across 3 targets.
 
 - `big_report.html`, `report_all.html`, `baseline_10.0.2.2.html`
   - HTML views summarizing CSV statistics.
