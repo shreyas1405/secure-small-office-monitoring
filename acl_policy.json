@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "acl_name": "VLAN_INTERVLAN",
+  "intent": "VLAN 10 may initiate traffic to VLAN 20. VLAN 20 must not initiate any IP traffic to VLAN 10.",
+  "applied_to": {
+    "interface": "g0/0.20",
+    "direction": "in",
+    "source_zone": "VLAN20",
+    "protected_zone": "VLAN10"
+  },
+  "zones": {
+    "VLAN10": "192.168.10.0/24",
+    "VLAN20": "192.168.20.0/24"
+  },
+  "rules": [
+    {"action": "permit", "protocol": "tcp", "src": "192.168.20.0/24", "dst": "192.168.10.0/24", "match": "established"},
+    {"action": "permit", "protocol": "icmp", "src": "192.168.20.0/24", "dst": "192.168.10.0/24", "match": "echo-reply"},
+    {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.10.0/24"},
+    {"action": "permit", "protocol": "ip", "src": "any", "dst": "any"}
+  ],
+  "default_action": "deny"
+}

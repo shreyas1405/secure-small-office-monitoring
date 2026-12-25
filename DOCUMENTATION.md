@@ -104,15 +104,35 @@ Relevant configuration snippet:
 
 ```text
 ip access-list extended VLAN_INTERVLAN
- deny icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo
- permit icmp any any
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 established
+ permit icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo-reply
+ deny ip any 192.168.10.0 0.0.0.255
  permit ip any any
- !
- interface g0/0.20
-  ip access-group VLAN_INTERVLAN in
+!
+interface g0/0.20
+ ip access-group VLAN_INTERVLAN in
 ```
 
-This ACL is applied inbound on the VLAN 20 subinterface so that echo requests from VLAN 20 to VLAN 10 are dropped, while other flows are permitted.
+This ACL is applied inbound on the VLAN 20 subinterface. It drops all IP traffic that VLAN 20 starts towards VLAN 10, and lets TCP replies, ping replies and traffic to other networks through. `acl_policy.json` holds the same rules in machine-readable form, and a unit test keeps the two in step.
+
+**Applying it to a router that has the old ACL:** IOS appends new entries to an existing named ACL. Pasting the block above over the old version would leave the new rules after the old `permit ip any any`, where they never match. Remove the old ACL first (VLAN 20 is unfiltered until the last step):
+
+```text
+interface g0/0.20
+ no ip access-group VLAN_INTERVLAN in
+ exit
+no ip access-list extended VLAN_INTERVLAN
+```
+
+Then paste the ACL and check the hit counters with `show ip access-lists VLAN_INTERVLAN`. The `.pkt` files in this repository have not been re-saved with the corrected ACL.
+
+**Limits of a stateless ACL:**
+
+- `established` only checks for the ACK or RST flag. A crafted ACK packet from VLAN 20 still passes, although it cannot open a connection.
+- UDP has no such flag, so UDP replies from VLAN 20 servers to VLAN 10 clients are dropped. Use a stateful firewall (CBAC or zone-based) if VLAN 10 needs UDP services in VLAN 20.
+- The ACL covers IPv4 only.
+
+**Checking a capture:** `python verify_acl.py capture.pcapng` reports each flow the ACL should have stopped. `leaked` means VLAN 10 answered, so the packet got through. `attempted` means no answer was captured; if the capture was taken on the VLAN 20 side, the router may still have dropped the packet.
 
 ### 2.3 Monitoring Design
 
@@ -240,7 +260,7 @@ Key repository artifacts:
 ## 10. Testing Strategy
 
 - **Scenario A: Baseline**: Normal operation, all VLANs communicate.
-- **Scenario B: Security (ACL)**: Apply ACL and verify VLAN 20 → VLAN 10 is blocked (100% loss).
+- **Scenario B: Security (ACL)**: Apply ACL and verify VLAN 20 → VLAN 10 is blocked (100% loss). Test a TCP connection as well as ping: the earlier ACL passed a ping-only test while leaving TCP and UDP open.
 - **Scenario C: Failure**: Shut down router interfaces and verify total connectivity loss (100% loss for all).
 
 ***

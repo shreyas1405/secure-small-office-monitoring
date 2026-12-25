@@ -56,12 +56,24 @@ A comprehensive **final-year project** demonstrating design, implementation, and
 
 ```
 ip access-list extended VLAN_INTERVLAN
- deny   icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo
- permit icmp any any
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 established
+ permit icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo-reply
+ deny ip any 192.168.10.0 0.0.0.255
  permit ip any any
 !
 interface g0/0.20
  ip access-group VLAN_INTERVLAN in
+```
+
+VLAN 20 cannot start any IP traffic to VLAN 10. TCP replies and ping replies to VLAN 10 still pass.
+
+An earlier version of this ACL blocked only ping, so TCP and UDP from VLAN 20 to VLAN 10 were open. The `.pkt` files have not been re-saved with the corrected ACL; see [DOCUMENTATION.md](DOCUMENTATION.md) section 2.2 for how to apply it.
+
+The same policy is in `acl_policy.json`. Check a capture against it, offline:
+
+```bash
+python verify_acl.py capture.pcapng   # exit 0 compliant, 1 violations, 2 inconclusive
+python -m unittest                    # run the tests
 ```
 
 ### Test Results
@@ -89,6 +101,8 @@ python nettool.py --trace --max-hops 15 --csv trace.csv 8.8.8.8 1.1.1.1
 
 - **small-office-final.pkt** - Main Packet Tracer topology
 - **nettool.py** - Python monitoring tool
+- **acl_policy.json** - Machine-readable ACL policy
+- **verify_acl.py** - Checks pcap/pcapng captures against the policy
 - **big_report.csv** - 150 rows of measurement data (50 cycles × 3 targets)
 - **big_report.html** - HTML visualization
 - **baseline_*.csv** - Individual scenario measurements
