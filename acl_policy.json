@@ -12,6 +12,9 @@
   "one_way": [
     {"from": "VLAN10", "to": "VLAN20"}
   ],
+  "published_services": [
+    {"host": "192.168.50.80", "protocol": "tcp", "dports": [443]}
+  ],
   "acls": [
     {
       "name": "VLAN10_IN", "interface": "g0/0.10", "direction": "in", "source_zone": "VLAN10",

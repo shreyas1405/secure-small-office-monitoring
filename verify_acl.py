@@ -280,6 +280,8 @@ def load_policy(path=DEFAULT_POLICY) -> dict:
     policy["internal_network"] = _network(policy["internal_network"])
     for zone in policy["zones"].values():
         zone["cidr"], zone["gateway"] = _network(zone["cidr"]), IPv4Address(zone["gateway"])
+    for service in policy["published_services"]:
+        service["host"] = IPv4Address(service["host"])
     policy["one_way"] = {(pair["from"], pair["to"]) for pair in policy["one_way"]}
     unknown = {name for pair in policy["one_way"] for name in pair} - policy["zones"].keys()
     policy["acl_by_zone"] = {acl["source_zone"]: acl for acl in policy["acls"]}
