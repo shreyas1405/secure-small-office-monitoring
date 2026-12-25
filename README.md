@@ -58,7 +58,7 @@ A comprehensive **final-year project** demonstrating design, implementation, and
 ip access-list extended VLAN_INTERVLAN
  permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 established
  permit icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo-reply
- deny ip any 192.168.10.0 0.0.0.255
+ deny ip any 192.168.10.0 0.0.0.255 log
  permit ip any any
 !
 interface g0/0.20
@@ -69,11 +69,13 @@ VLAN 20 cannot start any IP traffic to VLAN 10. TCP replies and ping replies to 
 
 An earlier version of this ACL blocked only ping, so TCP and UDP from VLAN 20 to VLAN 10 were open. The `.pkt` files have not been re-saved with the corrected ACL; see [DOCUMENTATION.md](DOCUMENTATION.md) section 2.2 for how to apply it.
 
-The same policy is in `acl_policy.json`. Check a capture against it, offline:
+This is the two-VLAN lab version. [docs/NETWORK_SECURITY_V2.md](docs/NETWORK_SECURITY_V2.md) extends it to five zones with a threat model, and `acl_policy.json` holds those rules in machine-readable form. Check a capture against them, offline:
 
 ```bash
 python verify_acl.py capture.pcapng   # exit 0 compliant, 1 violations, 2 inconclusive
-python -m unittest                    # run the tests
+python generate_lab_pcap.py out/      # write synthetic test captures, no live traffic
+python traffic_analytics.py           # anomaly and beacon detection on synthetic data
+pip install pytest && python -m pytest
 ```
 
 ### Test Results
@@ -102,7 +104,10 @@ python nettool.py --trace --max-hops 15 --csv trace.csv 8.8.8.8 1.1.1.1
 - **small-office-final.pkt** - Main Packet Tracer topology
 - **nettool.py** - Python monitoring tool
 - **acl_policy.json** - Machine-readable ACL policy
-- **verify_acl.py** - Checks pcap/pcapng captures against the policy
+- **verify_acl.py** - Checks pcap, pcapng and flow CSV files against the policy
+- **generate_lab_pcap.py** - Writes synthetic lab captures
+- **traffic_analytics.py** - Anomaly and beacon detection with measured accuracy
+- **docs/NETWORK_SECURITY_V2.md** - Five-zone security design
 - **big_report.csv** - 150 rows of measurement data (50 cycles × 3 targets)
 - **big_report.html** - HTML visualization
 - **baseline_*.csv** - Individual scenario measurements

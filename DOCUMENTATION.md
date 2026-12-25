@@ -106,14 +106,14 @@ Relevant configuration snippet:
 ip access-list extended VLAN_INTERVLAN
  permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 established
  permit icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo-reply
- deny ip any 192.168.10.0 0.0.0.255
+ deny ip any 192.168.10.0 0.0.0.255 log
  permit ip any any
 !
 interface g0/0.20
  ip access-group VLAN_INTERVLAN in
 ```
 
-This ACL is applied inbound on the VLAN 20 subinterface. It drops all IP traffic that VLAN 20 starts towards VLAN 10, and lets TCP replies, ping replies and traffic to other networks through. `acl_policy.json` holds the same rules in machine-readable form, and a unit test keeps the two in step.
+This ACL is applied inbound on the VLAN 20 subinterface. It drops all IP traffic that VLAN 20 starts towards VLAN 10, and lets TCP replies, ping replies and traffic to other networks through. `acl_policy.json` starts from these rules and extends them to the five-zone design in [docs/NETWORK_SECURITY_V2.md](docs/NETWORK_SECURITY_V2.md).
 
 **Applying it to a router that has the old ACL:** IOS appends new entries to an existing named ACL. Pasting the block above over the old version would leave the new rules after the old `permit ip any any`, where they never match. Remove the old ACL first (VLAN 20 is unfiltered until the last step):
 

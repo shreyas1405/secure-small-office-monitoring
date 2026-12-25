@@ -1,22 +1,108 @@
 {
-  "schema_version": "1.0",
-  "acl_name": "VLAN_INTERVLAN",
-  "intent": "VLAN 10 may initiate traffic to VLAN 20. VLAN 20 must not initiate any IP traffic to VLAN 10.",
-  "applied_to": {
-    "interface": "g0/0.20",
-    "direction": "in",
-    "source_zone": "VLAN20",
-    "protected_zone": "VLAN10"
-  },
+  "schema_version": "2.0",
+  "intent": "VLAN 10 may initiate traffic to VLAN 20, never the reverse. Guests reach only the internet. Management is reachable from nowhere else.",
+  "internal_network": "192.168.0.0/16",
   "zones": {
-    "VLAN10": "192.168.10.0/24",
-    "VLAN20": "192.168.20.0/24"
+    "VLAN10": {"name": "Dept_A", "cidr": "192.168.10.0/24", "gateway": "192.168.10.1"},
+    "VLAN20": {"name": "Dept_B", "cidr": "192.168.20.0/24", "gateway": "192.168.20.1"},
+    "VLAN30": {"name": "Mgmt", "cidr": "192.168.30.0/24", "gateway": "192.168.30.1"},
+    "VLAN40": {"name": "Guest", "cidr": "192.168.40.0/24", "gateway": "192.168.40.1"},
+    "VLAN50": {"name": "DMZ", "cidr": "192.168.50.0/24", "gateway": "192.168.50.1"}
   },
-  "rules": [
-    {"action": "permit", "protocol": "tcp", "src": "192.168.20.0/24", "dst": "192.168.10.0/24", "match": "established"},
-    {"action": "permit", "protocol": "icmp", "src": "192.168.20.0/24", "dst": "192.168.10.0/24", "match": "echo-reply"},
-    {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.10.0/24"},
-    {"action": "permit", "protocol": "ip", "src": "any", "dst": "any"}
+  "one_way": [
+    {"from": "VLAN10", "to": "VLAN20"}
   ],
-  "default_action": "deny"
+  "acls": [
+    {
+      "name": "VLAN10_IN", "interface": "g0/0.10", "direction": "in", "source_zone": "VLAN10",
+      "rules": [
+        {"action": "permit", "protocol": "ip", "src": "192.168.10.0/24", "dst": "192.168.20.0/24"},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.10.0/24", "dst": "192.168.30.0/24", "match": "established"},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.10.0/24", "dst": "192.168.30.0/24", "match": "echo-reply"},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.10.0/24", "dst": "192.168.50.0/24", "dports": [443]},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.10.0/24", "dst": "192.168.10.1/32", "match": "echo"},
+        {"action": "permit", "protocol": "udp", "src": "any", "dst": "255.255.255.255/32", "dports": [67]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.10.0/24", "dst": "192.168.10.1/32", "dports": [67]},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.0.0/16", "log": true},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.10.0/24", "dst": "any", "dports": [53, 443]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.10.0/24", "dst": "any", "dports": [53, 123]},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.10.0/24", "dst": "any", "match": "echo"},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "any", "log": true}
+      ]
+    },
+    {
+      "name": "VLAN_INTERVLAN", "interface": "g0/0.20", "direction": "in", "source_zone": "VLAN20",
+      "rules": [
+        {"action": "permit", "protocol": "tcp", "src": "192.168.20.0/24", "dst": "192.168.10.0/24", "match": "established"},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.20.0/24", "dst": "192.168.10.0/24", "match": "echo-reply"},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.10.0/24", "log": true},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.20.0/24", "dst": "192.168.30.0/24", "match": "established"},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.20.0/24", "dst": "192.168.30.0/24", "match": "echo-reply"},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.20.0/24", "dst": "192.168.50.0/24", "dports": [443]},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.20.0/24", "dst": "192.168.20.1/32", "match": "echo"},
+        {"action": "permit", "protocol": "udp", "src": "any", "dst": "255.255.255.255/32", "dports": [67]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.20.0/24", "dst": "192.168.20.1/32", "dports": [67]},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.0.0/16", "log": true},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.20.0/24", "dst": "any", "dports": [53, 443]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.20.0/24", "dst": "any", "dports": [53, 123]},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.20.0/24", "dst": "any", "match": "echo"},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "any", "log": true}
+      ]
+    },
+    {
+      "name": "VLAN30_IN", "interface": "g0/0.30", "direction": "in", "source_zone": "VLAN30",
+      "rules": [
+        {"action": "permit", "protocol": "tcp", "src": "192.168.30.0/24", "dst": "192.168.10.0/24", "dports": [22, 443]},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.30.0/24", "dst": "192.168.20.0/24", "dports": [22, 443]},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.30.0/24", "dst": "192.168.50.0/24", "dports": [22, 443]},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.30.0/24", "dst": "192.168.30.1/32", "dports": [22]},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.30.0/24", "dst": "192.168.0.0/16", "match": "echo"},
+        {"action": "permit", "protocol": "udp", "src": "any", "dst": "255.255.255.255/32", "dports": [67]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.30.0/24", "dst": "192.168.30.1/32", "dports": [67]},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.0.0/16", "log": true},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.30.0/24", "dst": "any", "dports": [53, 443]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.30.0/24", "dst": "any", "dports": [53, 123]},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.30.0/24", "dst": "any", "match": "echo"},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "any", "log": true}
+      ]
+    },
+    {
+      "name": "VLAN40_IN", "interface": "g0/0.40", "direction": "in", "source_zone": "VLAN40",
+      "rules": [
+        {"action": "permit", "protocol": "icmp", "src": "192.168.40.0/24", "dst": "192.168.40.1/32", "match": "echo"},
+        {"action": "permit", "protocol": "udp", "src": "any", "dst": "255.255.255.255/32", "dports": [67]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.40.0/24", "dst": "192.168.40.1/32", "dports": [67]},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.0.0/16", "log": true},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.40.0/24", "dst": "any", "dports": [53, 443]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.40.0/24", "dst": "any", "dports": [53, 123]},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "any", "log": true}
+      ]
+    },
+    {
+      "name": "VLAN50_IN", "interface": "g0/0.50", "direction": "in", "source_zone": "VLAN50",
+      "rules": [
+        {"action": "permit", "protocol": "tcp", "src": "192.168.50.0/24", "dst": "any", "match": "established"},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.50.0/24", "dst": "192.168.30.0/24", "match": "echo-reply"},
+        {"action": "permit", "protocol": "icmp", "src": "192.168.50.0/24", "dst": "192.168.50.1/32", "match": "echo"},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "192.168.0.0/16", "log": true},
+        {"action": "permit", "protocol": "tcp", "src": "192.168.50.0/24", "dst": "any", "dports": [53, 443]},
+        {"action": "permit", "protocol": "udp", "src": "192.168.50.0/24", "dst": "any", "dports": [53, 123]},
+        {"action": "deny", "protocol": "ip", "src": "any", "dst": "any", "log": true}
+      ]
+    }
+  ],
+  "guards": {
+    "cleartext": {
+      "tcp": {"21": "FTP", "23": "Telnet", "80": "HTTP", "110": "POP3", "143": "IMAP"},
+      "udp": {"69": "TFTP"}
+    },
+    "ot_port": {
+      "tcp": {"102": "S7comm", "502": "Modbus", "20000": "DNP3", "44818": "EtherNet/IP"},
+      "udp": {"20000": "DNP3", "44818": "EtherNet/IP", "47808": "BACnet"}
+    },
+    "local_only_port": {
+      "tcp": {"8000": "SafeSOC API", "8080": "SafeSOC gateway", "9200": "Elasticsearch", "5432": "PostgreSQL", "6379": "Redis"}
+    }
+  },
+  "dns_tunnel": {"min_unique_names": 10, "min_mean_length": 30}
 }
