@@ -347,6 +347,30 @@ Limits:
 - Connections that start on the internet are not checked against the policy, because they have no ACL here. The edge firewall owns them. The port guards still apply.
 - IPv6 packets are counted but not checked.
 
+### Anomaly and beacon detection
+
+`python traffic_analytics.py` scores the detectors on simulated data: 8 hosts, 600 cycles each, with loss spikes, latency drifts and outages injected. Thresholds were chosen on 5 seeds and the figures below come from 20 other seeds.
+
+| RTT and loss (z-score plus EWMA) | Result |
+|---|---|
+| Faults noticed | 480 of 480 |
+| Median cycles to notice: outage, loss spike, slow drift | 1, 1, 13 |
+| Per-cycle precision, recall, F1 | 0.95, 0.79, 0.86 |
+| False alarms | 0.6% of normal cycles |
+
+Per-cycle recall is below 1 mostly because the start of a slow drift looks normal.
+
+| Beacons (variation of connection gaps) | Result |
+|---|---|
+| Simulated beacons found, jitter up to 60% | 197 of 200 |
+| User-like traffic wrongly flagged | 0 of 800 |
+| Harmless software that polls on a timer, flagged | 60 of 60 |
+| Precision, recall, F1 | 0.77, 0.99, 0.86 |
+
+Timing alone cannot tell a beacon from an update checker, so a real deployment needs an allowlist of known pollers. These scores describe simulated faults. Expect different numbers on a real network, and measure them there before relying on alerts.
+
+`python traffic_analytics.py capture.pcapng` lists beacon-like connections in a capture.
+
 ## 8. Certification mapping
 
 Checked on 25 December 2026. Cisco replaces CCNA 200-301 v1.1 with v2.0 on 3 February 2027, so both numbers are shown. The CCNA numbers come from a third-party comparison of Cisco's two topic lists; confirm them against Cisco's PDF before relying on them.
