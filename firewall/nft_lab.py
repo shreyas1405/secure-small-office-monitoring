@@ -64,7 +64,7 @@ def build() -> list[socket.socket]:
             sh(f"ip -n {name} {command}")
         with inside(name):
             for port in PORTS:
-                listeners.append(socket.create_server(("0.0.0.0", port)))
+                listeners.append(socket.create_server(("0.0.0.0", port)))  # nosec B104 # isolated namespace
     return listeners
 
 

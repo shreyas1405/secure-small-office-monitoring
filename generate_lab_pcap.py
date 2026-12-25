@@ -138,7 +138,7 @@ def clean_lab(seed: int = 1) -> list:
     # Traffic that never reaches the router ACL: DHCP, multicast, broadcast.
     discover = (struct.pack("!BBBBI", 1, 1, 6, 0, 0x1234) + bytes(20) + bytes.fromhex("0200c0a8140e") + bytes(202)
                 + bytes.fromhex("63825363" "350101" "ff"))
-    records += [(START + 1, ethernet(udp("0.0.0.0", 68, "255.255.255.255", 67, discover))),
+    records += [(START + 1, ethernet(udp("0.0.0.0", 68, "255.255.255.255", 67, discover))),  # nosec B104 # packet data
                 (START + 2, ethernet(udp(PC_B, 5353, "224.0.0.251", 5353, dns("printer.local", 0)))),
                 (START + 3, ethernet(udp(PC_B, 137, "192.168.20.255", 137, bytes(50)))),
                 (START + 4, ethernet(udp(PC_B, 123, SITE, 123, bytes(48))))]
