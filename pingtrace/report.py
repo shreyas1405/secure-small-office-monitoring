@@ -1,5 +1,5 @@
 import csv
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict
 
 
@@ -20,7 +20,7 @@ def write_ping_csv(filename: str, results: List[Dict]) -> None:
         "max_rtt_ms",
     ]
 
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
 
     with open(filename, mode="w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)

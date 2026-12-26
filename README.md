@@ -56,12 +56,27 @@ A comprehensive **final-year project** demonstrating design, implementation, and
 
 ```
 ip access-list extended VLAN_INTERVLAN
- deny   icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo
- permit icmp any any
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 established
+ permit icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo-reply
+ deny ip any 192.168.10.0 0.0.0.255 log
  permit ip any any
 !
 interface g0/0.20
  ip access-group VLAN_INTERVLAN in
+```
+
+VLAN 20 cannot start any IP traffic to VLAN 10. TCP replies and ping replies to VLAN 10 still pass.
+
+An earlier version of this ACL blocked only ping, so TCP and UDP from VLAN 20 to VLAN 10 were open. The `.pkt` files have not been re-saved with the corrected ACL; see [DOCUMENTATION.md](DOCUMENTATION.md) section 2.2 for how to apply it.
+
+This is the two-VLAN lab version. [docs/NETWORK_SECURITY_V2.md](docs/NETWORK_SECURITY_V2.md) extends it to five zones with a threat model, and `acl_policy.json` holds those rules in machine-readable form. Check a capture against them, offline:
+
+```bash
+python verify_acl.py capture.pcapng   # exit 0 compliant, 1 violations, 2 inconclusive
+python generate_lab_pcap.py out/      # write synthetic test captures, no live traffic
+python traffic_analytics.py           # anomaly and beacon detection on synthetic data
+python export_firewall.py             # rebuild firewall/ after changing the policy
+pip install -r requirements-dev.txt && python -m pytest
 ```
 
 ### Test Results
@@ -87,12 +102,20 @@ python nettool.py --trace --max-hops 15 --csv trace.csv 8.8.8.8 1.1.1.1
 
 ## Repository Files
 
-- **small-office-final.pkt** - Main Packet Tracer topology
+- **small-office-baseline.pkt**, **test11.pkt** - Packet Tracer files
 - **nettool.py** - Python monitoring tool
-- **big_report.csv** - 150 rows of measurement data (50 cycles × 3 targets)
+- **acl_policy.json** - Machine-readable ACL policy
+- **verify_acl.py** - Checks pcap, pcapng and flow CSV files against the policy
+- **generate_lab_pcap.py** - Writes synthetic lab captures
+- **traffic_analytics.py** - Anomaly and beacon detection with measured accuracy
+- **docs/NETWORK_SECURITY_V2.md** - Five-zone security design
+- **docs/PORTFOLIO_CASE_STUDY.md** - How the three projects fit together, with interview questions
+- **docs/RUNBOOK_ACL_INCIDENTS.md** - What to do when a check or alert fires
+- **export_firewall.py**, **firewall/** - Cisco IOS, nftables, Suricata and Terraform files generated from the policy
+- **big_report.csv** - Summary of one measurement run, 3 targets
 - **big_report.html** - HTML visualization
 - **baseline_*.csv** - Individual scenario measurements
-- **ping_trace_tool/** - Tool source code
+- **pingtrace/** - Tool source code
 
 ## IP Mapping (Packet Tracer ↔ Real Measurements)
 
@@ -127,9 +150,7 @@ destination_ip,sent,received,loss_percent,rtt_min_ms,rtt_avg_ms,rtt_max_ms
 ```bash
 git clone https://github.com/shreyas1405/secure-small-office-monitoring.git
 cd secure-small-office-monitoring
-cd ping_trace_tool
 pip install -r requirements.txt
-cd ..
 python nettool.py --ping --count 20 --csv results.csv 10.0.2.2 1.1.1.1 8.8.8.8
 ```
 
@@ -137,7 +158,7 @@ python nettool.py --ping --count 20 --csv results.csv 10.0.2.2 1.1.1.1 8.8.8.8
 
 - [ ] HSRP (Hot Standby Router Protocol) for redundancy
 - [ ] QoS (Quality of Service) policies
-- [ ] Snort/Suricata IDS integration
+- [ ] Suricata sensor on a mirror port (rules are ready in `firewall/local.rules`)
 - [ ] pfSense firewall implementation
 - [ ] SNMP monitoring for switches
 - [ ] Syslog centralization
@@ -150,7 +171,6 @@ python nettool.py --ping --count 20 --csv results.csv 10.0.2.2 1.1.1.1 8.8.8.8
 - **VLANs:** 2 (Dept_A, Dept_B)
 - **Security Policies:** 1 Extended ACL
 - **Test Scenarios:** 3 (Baseline, ACL, Failure)
-- **Data Points:** 150+ measurements
 - **Code Lines:** 500+ (Python)
 - **Documentation:** 4+ pages
 

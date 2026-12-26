@@ -1,0 +1,91 @@
+! Generated from acl_policy.json by export_firewall.py. Do not edit.
+ip access-list extended VLAN10_IN
+ permit ip 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255
+ permit tcp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 established
+ permit icmp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 echo-reply
+ permit tcp 192.168.10.0 0.0.0.255 192.168.50.0 0.0.0.255 eq 443
+ permit icmp 192.168.10.0 0.0.0.255 host 192.168.10.1 echo
+ permit udp any host 255.255.255.255 eq 67
+ permit udp 192.168.10.0 0.0.0.255 host 192.168.10.1 eq 67
+ deny ip any 192.168.0.0 0.0.255.255 log
+ permit tcp 192.168.10.0 0.0.0.255 any eq 53
+ permit tcp 192.168.10.0 0.0.0.255 any eq 443
+ permit udp 192.168.10.0 0.0.0.255 any eq 53
+ permit udp 192.168.10.0 0.0.0.255 any eq 123
+ permit icmp 192.168.10.0 0.0.0.255 any echo
+ deny ip any any log
+!
+interface g0/0.10
+ ip access-group VLAN10_IN in
+!
+ip access-list extended VLAN_INTERVLAN
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 established
+ permit icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 echo-reply
+ deny ip any 192.168.10.0 0.0.0.255 log
+ permit tcp 192.168.20.0 0.0.0.255 192.168.30.0 0.0.0.255 established
+ permit icmp 192.168.20.0 0.0.0.255 192.168.30.0 0.0.0.255 echo-reply
+ permit tcp 192.168.20.0 0.0.0.255 192.168.50.0 0.0.0.255 eq 443
+ permit icmp 192.168.20.0 0.0.0.255 host 192.168.20.1 echo
+ permit udp any host 255.255.255.255 eq 67
+ permit udp 192.168.20.0 0.0.0.255 host 192.168.20.1 eq 67
+ deny ip any 192.168.0.0 0.0.255.255 log
+ permit tcp 192.168.20.0 0.0.0.255 any eq 53
+ permit tcp 192.168.20.0 0.0.0.255 any eq 443
+ permit udp 192.168.20.0 0.0.0.255 any eq 53
+ permit udp 192.168.20.0 0.0.0.255 any eq 123
+ permit icmp 192.168.20.0 0.0.0.255 any echo
+ deny ip any any log
+!
+interface g0/0.20
+ ip access-group VLAN_INTERVLAN in
+!
+ip access-list extended VLAN30_IN
+ permit tcp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 22
+ permit tcp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 443
+ permit tcp 192.168.30.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 22
+ permit tcp 192.168.30.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 443
+ permit tcp 192.168.30.0 0.0.0.255 192.168.50.0 0.0.0.255 eq 22
+ permit tcp 192.168.30.0 0.0.0.255 192.168.50.0 0.0.0.255 eq 443
+ permit tcp 192.168.30.0 0.0.0.255 host 192.168.30.1 eq 22
+ permit icmp 192.168.30.0 0.0.0.255 192.168.0.0 0.0.255.255 echo
+ permit udp any host 255.255.255.255 eq 67
+ permit udp 192.168.30.0 0.0.0.255 host 192.168.30.1 eq 67
+ deny ip any 192.168.0.0 0.0.255.255 log
+ permit tcp 192.168.30.0 0.0.0.255 any eq 53
+ permit tcp 192.168.30.0 0.0.0.255 any eq 443
+ permit udp 192.168.30.0 0.0.0.255 any eq 53
+ permit udp 192.168.30.0 0.0.0.255 any eq 123
+ permit icmp 192.168.30.0 0.0.0.255 any echo
+ deny ip any any log
+!
+interface g0/0.30
+ ip access-group VLAN30_IN in
+!
+ip access-list extended VLAN40_IN
+ permit icmp 192.168.40.0 0.0.0.255 host 192.168.40.1 echo
+ permit udp any host 255.255.255.255 eq 67
+ permit udp 192.168.40.0 0.0.0.255 host 192.168.40.1 eq 67
+ deny ip any 192.168.0.0 0.0.255.255 log
+ permit tcp 192.168.40.0 0.0.0.255 any eq 53
+ permit tcp 192.168.40.0 0.0.0.255 any eq 443
+ permit udp 192.168.40.0 0.0.0.255 any eq 53
+ permit udp 192.168.40.0 0.0.0.255 any eq 123
+ deny ip any any log
+!
+interface g0/0.40
+ ip access-group VLAN40_IN in
+!
+ip access-list extended VLAN50_IN
+ permit tcp 192.168.50.0 0.0.0.255 any established
+ permit icmp 192.168.50.0 0.0.0.255 192.168.30.0 0.0.0.255 echo-reply
+ permit icmp 192.168.50.0 0.0.0.255 host 192.168.50.1 echo
+ deny ip any 192.168.0.0 0.0.255.255 log
+ permit tcp 192.168.50.0 0.0.0.255 any eq 53
+ permit tcp 192.168.50.0 0.0.0.255 any eq 443
+ permit udp 192.168.50.0 0.0.0.255 any eq 53
+ permit udp 192.168.50.0 0.0.0.255 any eq 123
+ deny ip any any log
+!
+interface g0/0.50
+ ip access-group VLAN50_IN in
+!
